@@ -5,23 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>PRED Arena | Call the future</title>
 <meta name="description" content="Predict real world events with free PRED points and flex your cards.">
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:wght@900&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="fx"></canvas>
 <header>
-  <a class="logo" href="./">PRED<span>ARENA</span></a>
+  <a class="logo" href="./">The Pred Times</a>
   <nav id="nav">
     <button data-go="home"><i>⌂</i>Home</button><button data-go="explore"><i>◎</i>Explore</button><button data-go="mine"><i>◆</i>My Calls</button><button data-go="board"><i>♛</i>Ranks</button><button data-go="profile"><i>●</i>Profile</button>
   </nav>
+  <button id="music" class="music" aria-label="Music on or off">♫</button>
   <button id="wallet" class="wallet">Play now</button>
 </header>
+<div class="ticker" aria-hidden="true"><div>★ CALL IT FIRST ★ PROVE IT FOREVER ★ 3,000 PRED EVERY 24 HOURS ★ CLIMB THE PODIUM ★ FREE TO PLAY ★ CALL IT FIRST ★ PROVE IT FOREVER ★ 3,000 PRED EVERY 24 HOURS ★ CLIMB THE PODIUM ★ FREE TO PLAY </div></div>
 <main id="view"></main>
 <footer>PRED points are free game points with no money value. Market data from Polymarket's public API. Not affiliated with Polymarket.</footer>
 <dialog id="sheet"></dialog>
 <div id="toast" role="status"></div>
 <script src="cards.js"></script>
+<script src="music.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

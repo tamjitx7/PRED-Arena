@@ -36,7 +36,7 @@ function toast(msg) {
 function burst() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = $('#fx'), x = c.getContext('2d'); c.width = innerWidth; c.height = innerHeight;
-  const bits = Array.from({ length: 120 }, (_, i) => ({ x: c.width / 2, y: c.height / 2, vx: (Math.random() - .5) * 18, vy: Math.random() * -17, c: ['#00e58f', '#b6ff3c', '#fff', '#ffd166'][i % 4] }));
+  const bits = Array.from({ length: 120 }, (_, i) => ({ x: c.width / 2, y: c.height / 2, vx: (Math.random() - .5) * 18, vy: Math.random() * -17, c: ['#c4161c', '#111', '#0b7a43', '#e0a100'][i % 4] }));
   let n = 0;
   (function step() { x.clearRect(0, 0, c.width, c.height); if (++n > 90) return;
     bits.forEach(b => { b.x += b.vx; b.y += b.vy; b.vy += .5; x.fillStyle = b.c; x.fillRect(b.x, b.y, 7, 11); }); requestAnimationFrame(step); })();
@@ -186,6 +186,28 @@ setInterval(clock, 1000);
 setInterval(() => { if (!document.hidden && !sheet.open) loadFast(); }, 3000);
 setInterval(() => { if (!document.hidden && me?.history.some(c => c.status === 'open' && / Up or Down /i.test(c.question))) refresh(); }, 30000);
 
+/* home: player panel and podium */
+function hud() {
+  if (!me) return `<div class="hud join"><div><h1>Think you can<br>see the future?</h1><p>Pick a name, get 3,000 PRED, take the top spot.</p></div><button class="btn big" id="join">▶ PLAY NOW</button></div>`;
+  const p = me.player, lvl = Math.floor(p.xp / 500);
+  return `<div class="hud"><div class="avatar">${esc(p.name[0].toUpperCase())}<i>${lvl + 1}</i></div>
+    <div class="who"><h3>${esc(p.name)}</h3><span class="meta">${RANKS[Math.min(lvl, 5)]} · ${p.xp % 500}/500 XP to next level</span><div class="xp"><i style="width:${(p.xp % 500) / 5}%"></i></div></div>
+    <div class="hstat"><b>🔥 ${p.streak}</b>streak</div><div class="hstat"><b>${p.wins}</b>wins</div><div class="hstat"><b id="timer"></b>next 3,000</div></div>`;
+}
+function podium(list) {
+  const spot = i => {
+    const p = list[i];
+    return `<button class="spot s${i + 1}" ${p ? `data-user="${esc(p.username)}"` : me ? 'data-go="explore"' : 'data-join'}>${i ? '' : '<span class="crown">♛</span>'}
+      <span class="avatar">${p ? esc(p.name[0].toUpperCase()) : '?'}</span><span class="pname">${p ? esc(p.name) : 'Open spot'}</span><span class="meta">${p ? `${num(p.score)} wins` : 'Claim it'}</span><span class="block">${i + 1}</span></button>`;
+  };
+  return `<section class="stage"><h2>★ Top Predictors ★</h2><div class="podium">${spot(1)}${spot(0)}${spot(2)}</div>
+    ${list.slice(3, 5).map((p, i) => `<button class="row" data-user="${esc(p.username)}"><b>${i + 4}</b><span>${esc(p.name)}</span><strong>${num(p.score)} wins</strong></button>`).join('')}
+    <button class="btn ghost wide" data-go="board">Full leaderboard →</button></section>`;
+}
+async function loadPodium() {
+  try { const list = await api('board', { kind: 'top' }); if ($('#podium')) $('#podium').innerHTML = podium(list); } catch {}
+}
+
 /* pages */
 const tabs = (list, attr, on) => `<div class="chips">${list.map(([v, n]) => `<button data-${attr}="${v}" class="${v === on ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 const chips = () => tabs(CHIPS.map(([n, v]) => [v, n]), 'tag', tag);
@@ -211,10 +233,8 @@ function nav() { document.querySelectorAll('nav button').forEach(b => b.classLis
 async function render() {
   nav(); req++;
   if (page === 'home') {
-    view.innerHTML = `<div class="hero"><div><h1>Call it first.<br><em>Prove it forever.</em></h1><p class="meta">Free game. 3,000 PRED every 24 hours.</p></div>
-      <div>${me ? `<p class="num">@${esc(me.player.username)} · ${me.player.streak} streak</p><p class="meta">Next 3,000 PRED in <b id="timer"></b></p>` : '<button class="btn" id="join">Claim your username</button>'}</div></div>
-      ${fastBox()}<h2>Trending predictions</h2>${chips()}<div class="grid" id="grid"></div>`;
-    query = ''; tick(); load(); loadFast();
+    view.innerHTML = `${hud()}<div id="podium">${podium([])}</div>${fastBox()}<h2>Trending predictions</h2>${chips()}<div class="grid" id="grid"></div>`;
+    query = ''; tick(); load(); loadFast(); loadPodium();
   } else if (page === 'explore') {
     view.innerHTML = `<h2>All markets</h2><input id="search" type="search" placeholder="Search any market" value="${esc(query)}">${chips()}<div class="grid" id="grid"></div><button class="btn ghost wide" id="more" hidden>Load more</button>`;
     let t; $('#search').oninput = e => { clearTimeout(t); t = setTimeout(() => { query = e.target.value.trim(); load(); }, 400); };
@@ -282,7 +302,7 @@ document.addEventListener('click', async e => {
   else if (d.tf) { tf = d.tf; t.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t)); $('#fast').innerHTML = '<p class="empty">Loading...</p>'; loadFast.busy = false; loadFast(); }
   else if (d.board) { boardKind = d.board; render(); }
   else if (t.id === 'more') load(true);
-  else if (t.id === 'join') join();
+  else if (t.id === 'join' || d.join !== undefined) join();
   else if (t.id === 'wallet') { if (me) { page = 'profile'; render(); } else join(); }
   else if (t.id === 'key') showKey();
   else if (t.id === 'logout' && confirm('Log out? You need your secret key to log in again.')) { try { localStorage.removeItem('pred-session'); } catch {} session = me = null; wallet(); page = 'home'; render(); }
