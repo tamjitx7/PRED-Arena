@@ -239,3 +239,4 @@ setInterval(tick, 1000);
   const u = new URLSearchParams(location.search).get('u');
   if (u) publicProfile(u); else render();
 })();
+
