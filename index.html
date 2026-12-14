@@ -12,31 +12,13 @@
 <canvas id="fx"></canvas>
 <header>
   <a class="logo" href="./">PRED<span>ARENA</span></a>
-  <button id="wallet" class="wallet" title="Profile"><i></i><b id="bal">0</b> PRED</button>
+  <nav id="nav">
+    <button data-go="home"><i>⌂</i>Home</button><button data-go="explore"><i>◎</i>Explore</button><button data-go="mine"><i>◆</i>My Calls</button><button data-go="board"><i>♛</i>Ranks</button><button data-go="profile"><i>●</i>Profile</button>
+  </nav>
+  <button id="wallet" class="wallet">Play now</button>
 </header>
-<main>
-  <section class="hud">
-    <div class="hero">
-      <h1>Call it first.<br><em>Prove it forever.</em></h1>
-      <p>Free game. No account. 3,000 PRED every 24 hours.</p>
-    </div>
-    <div class="player">
-      <div class="row"><input id="name" maxlength="16" placeholder="Your player name" aria-label="Player name"><span id="rank" class="rank"></span></div>
-      <div class="xp"><i id="xpbar"></i></div>
-      <div class="stats"><span><b id="sWin">0</b>wins</span><span><b id="sRate">0%</b>accuracy</span><span><b id="sStreak">0</b>streak</span></div>
-      <div class="timer">Next 3,000 PRED in <b id="timer">--</b></div>
-    </div>
-  </section>
-  <nav class="tabs"><button class="on" data-view="arena">Arena</button><button data-view="mine">My Calls <span id="count"></span></button></nav>
-  <section id="arena">
-    <input id="search" type="search" placeholder="Search any market" aria-label="Search markets">
-    <div class="chips" id="chips"></div>
-    <div class="grid" id="grid"></div>
-    <button id="more" class="btn ghost">Load more markets</button>
-  </section>
-  <section id="mine" hidden><div class="grid" id="calls"></div></section>
-  <footer>PRED points are free game points with no money value. Market data from Polymarket's public API. Not affiliated with Polymarket.</footer>
-</main>
+<main id="view"></main>
+<footer>PRED points are free game points with no money value. Market data from Polymarket's public API. Not affiliated with Polymarket.</footer>
 <dialog id="sheet"></dialog>
 <div id="toast" role="status"></div>
 <script src="cards.js"></script>

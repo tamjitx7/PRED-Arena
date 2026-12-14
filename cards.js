@@ -78,6 +78,26 @@ async function drawCard(call, player) {
 
   font(34); x.fillStyle = '#fff'; x.textAlign = 'left'; text('@' + (player || 'anon'), 96, 1260, 420);
   x.textAlign = 'right'; x.fillStyle = '#aaa4d0'; font(28, 'Inter', 500);
-  text(new Date(call.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + '  ·  ' + location.host, 984, 1260, 450);
+  text(new Date(call.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + '  ·  ' + location.host + '/?u=' + (player || ''), 984, 1260, 450);
+  return cv;
+}
+
+async function drawBadge(badge, player) {
+  await document.fonts.load('700 80px "Chakra Petch"').catch(() => {});
+  const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
+  const x = cv.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 1080, 1350); g.addColorStop(0, '#b6ff3c'); g.addColorStop(1, '#00e58f');
+  x.fillStyle = '#0b0d0c'; x.fillRect(0, 0, 1080, 1350);
+  x.save(); x.translate(540, 560); x.globalAlpha = .08; x.fillStyle = g;
+  for (let i = 0; i < 24; i++) { x.rotate(Math.PI / 12); x.beginPath(); x.moveTo(0, 0); x.lineTo(1100, -60); x.lineTo(1100, 60); x.fill(); }
+  x.restore();
+  x.strokeStyle = g; x.lineWidth = 14; x.beginPath(); x.roundRect(34, 34, 1012, 1282, 52); x.stroke();
+  x.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i - Math.PI / 2; x.lineTo(540 + 260 * Math.cos(a), 560 + 260 * Math.sin(a)); }
+  x.closePath(); x.fillStyle = '#121814'; x.shadowColor = '#00e58f'; x.shadowBlur = 60; x.fill(); x.shadowBlur = 0; x.stroke();
+  x.textAlign = 'center';
+  const t = (s, y, size, color) => { x.fillStyle = color; x.font = `700 ${size}px "Chakra Petch", sans-serif`; x.fillText(s, 540, y, 900); };
+  t('PRED ARENA', 160, 44, '#fff'); t(badge.icon, 640, 220, g);
+  t('ACHIEVEMENT UNLOCKED', 930, 38, '#8f9a93'); t(badge.title.toUpperCase(), 1040, 90, g); t(badge.desc, 1120, 40, '#fff');
+  t('@' + player + '  ·  ' + location.host + '/?u=' + player, 1260, 32, '#8f9a93');
   return cv;
 }

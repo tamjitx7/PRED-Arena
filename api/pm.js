@@ -2,10 +2,12 @@
 const BASE = 'https://gamma-api.polymarket.com';
 
 export default async function handler(req, res) {
-  const { type = 'events', q = '', tag = '', offset = '0', id = '' } = req.query;
+  const { type = 'events', q = '', tag = '', offset = '0', id = '', token = '' } = req.query;
   const off = Math.max(0, parseInt(offset, 10) || 0);
   let url;
-  if (type === 'market' && /^\d+$/.test(id)) {
+  if (type === 'history' && /^\d+$/.test(token)) {
+    url = `https://clob.polymarket.com/prices-history?market=${token}&interval=1m&fidelity=180`;
+  } else if (type === 'market' && /^\d+$/.test(id)) {
     url = `${BASE}/markets/${id}`;
   } else if (type === 'search') {
     url = `${BASE}/public-search?q=${encodeURIComponent(q)}&limit_per_type=30&events_status=active`;
