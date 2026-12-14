@@ -56,7 +56,15 @@ export default async function handler(req, res) {
       const id = String(b.market || ''), side = Number(b.side), stake = Math.floor(Number(b.stake));
       if (!/^\d+$/.test(id) || ![0, 1].includes(side) || !(stake >= 10)) return res.json({ error: 'Invalid prediction' });
       const m = await market(id); // price comes from the server, never from the player
-      const price = Number(arr(m.outcomePrices)[side]), name = arr(m.outcomes)[side];
+      let price = Number(arr(m.outcomePrices)[side]);
+      const fast = /-updown-(5m|15m)-(\d+)$/.exec(m.slug || '');
+      if (fast) { // fast markets: live price, and no calls near the end
+        const dur = fast[1] === '15m' ? 900 : 300, left = +fast[2] + dur - Date.now() / 1000;
+        if (left < (dur === 900 ? 60 : 30) || left > dur) return res.json({ error: 'This round is locked. Wait for the next one.' });
+        const { mid } = await (await fetch(`https://clob.polymarket.com/midpoint?token_id=${arr(m.clobTokenIds)[side]}`)).json();
+        price = Number(mid);
+      }
+      const name = arr(m.outcomes)[side];
       if (m.closed || m.active === false || m.acceptingOrders === false || !name || !(price > 0.005 && price < 0.995))
         return res.json({ error: 'This market is closed for predictions' });
       out = await rpc('pr_predict', { ...auth, p_market: id, p_side: side, p_q: clean(m.question), p_outcome: clean(name), p_price: price, p_stake: stake });

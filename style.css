@@ -39,6 +39,7 @@ dialog h2{margin:4px 0 12px}dialog input{margin-bottom:8px}.x{float:right;font-s
 code{display:block;word-break:break-all;background:#000;padding:12px;border-radius:10px;color:var(--lime);margin:10px 0}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--lime);color:#111;font-weight:700;padding:11px 18px;border-radius:12px;z-index:60;width:max-content;max-width:92vw;opacity:0;pointer-events:none;transition:.3s}#toast.show{opacity:1}
 footer{text-align:center;color:var(--dim);font-size:11px;padding:30px 18px 100px}.empty{grid-column:1/-1;text-align:center;color:var(--dim);padding:40px}
+.live .left{margin-left:auto;font-size:15px;color:var(--lime)}.live .pick{max-width:none;padding:12px}.pick:disabled{opacity:.3;cursor:not-allowed}
 @media(max-width:800px){
 nav{position:fixed;left:10px;right:10px;bottom:10px;justify-content:space-around;background:#17191af2;border:1px solid var(--line);border-radius:22px;padding:6px;z-index:20}
 header{backdrop-filter:none}nav button{padding:6px 8px;font-size:11px}nav i{display:block;font-style:normal;font-size:18px}

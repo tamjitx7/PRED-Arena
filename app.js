@@ -130,6 +130,37 @@ async function load(append) {
   } catch { if (id === req) { grid.innerHTML = '<p class="empty">Could not load markets. Refresh to try again.</p>'; } }
 }
 
+/* live 5m / 15m rounds */
+let tf = '5m', fast = [];
+const fastBox = () => `<h2>⚡ Live rounds</h2>${tabs([['5m', '5 min'], ['15m', '15 min']], 'tf', tf)}<div class="grid" id="fast"><p class="empty">Loading live rounds...</p></div>`;
+async function loadFast() {
+  const box = $('#fast'); if (!box || loadFast.busy) return;
+  const want = tf; loadFast.busy = true;
+  try {
+    const list = await (await fetch('/api/pm?type=fast&tf=' + want)).json();
+    if (want === tf && box.isConnected) {
+      fast = list;
+      list.forEach(m => markets.set(String(m.id), { id: String(m.id), question: m.question, names: m.names, prices: m.prices }));
+      box.innerHTML = list.map(m => `<article class="card live" data-end="${m.end}" data-lock="${m.lock}"><div class="top"><span>${esc(m.coin)} · ${want}</span><b class="left"></b></div>
+        <h3>${esc(m.coin)} up or down?</h3><div class="two">${m.names.map((n, i) => `<button class="pick ${i ? 'n' : ''}" data-id="${esc(m.id)}" data-i="${i}">${i ? '↓' : '↑'} ${esc(n)} ${(1 / m.prices[i]).toFixed(2)}x</button>`).join('')}</div></article>`).join('')
+        || '<p class="empty">No live round right now.</p>';
+      clock();
+    }
+  } catch { if (box.isConnected) box.innerHTML = '<p class="empty">Live rounds unavailable. Retrying...</p>'; }
+  loadFast.busy = false;
+}
+function clock() {
+  document.querySelectorAll('.live').forEach(el => {
+    const s = Math.max(0, Math.floor((el.dataset.end - Date.now()) / 1000)), locked = s < +el.dataset.lock;
+    el.querySelector('.left').textContent = `${locked ? '🔒 ' : ''}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    el.querySelectorAll('.pick').forEach(b => b.disabled = locked);
+    if (!s) loadFast();
+  });
+}
+setInterval(clock, 1000);
+setInterval(() => { if (!document.hidden && !sheet.open) loadFast(); }, 10000);
+setInterval(() => { if (!document.hidden && me?.history.some(c => c.status === 'open' && / Up or Down /i.test(c.question))) refresh(); }, 30000);
+
 /* pages */
 const tabs = (list, attr, on) => `<div class="chips">${list.map(([v, n]) => `<button data-${attr}="${v}" class="${v === on ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 const chips = () => tabs(CHIPS.map(([n, v]) => [v, n]), 'tag', tag);
@@ -157,8 +188,8 @@ async function render() {
   if (page === 'home') {
     view.innerHTML = `<div class="hero"><div><h1>Call it first.<br><em>Prove it forever.</em></h1><p class="meta">Free game. 3,000 PRED every 24 hours.</p></div>
       <div>${me ? `<p class="num">@${esc(me.player.username)} · ${me.player.streak} streak</p><p class="meta">Next 3,000 PRED in <b id="timer"></b></p>` : '<button class="btn" id="join">Claim your username</button>'}</div></div>
-      <h2>Trending predictions</h2>${chips()}<div class="grid" id="grid"></div>`;
-    query = ''; tick(); load();
+      ${fastBox()}<h2>Trending predictions</h2>${chips()}<div class="grid" id="grid"></div>`;
+    query = ''; tick(); load(); loadFast();
   } else if (page === 'explore') {
     view.innerHTML = `<h2>All markets</h2><input id="search" type="search" placeholder="Search any market" value="${esc(query)}">${chips()}<div class="grid" id="grid"></div><button class="btn ghost wide" id="more" hidden>Load more</button>`;
     let t; $('#search').oninput = e => { clearTimeout(t); t = setTimeout(() => { query = e.target.value.trim(); load(); }, 400); };
@@ -221,6 +252,7 @@ document.addEventListener('click', async e => {
   else if (d.card) { const c = me.history.find(x => x.id === +d.card); shareCard(await drawCard(c, session.user), `"${c.question}" → ${c.outcome}`); }
   else if (d.badge) { const b = BADGES[+d.badge]; shareCard(await drawBadge(b, session.user), `Unlocked "${b.title}" on PRED Arena.`); }
   else if (d.tag !== undefined) { tag = d.tag; query = ''; if ($('#search')) $('#search').value = ''; t.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t)); load(); }
+  else if (d.tf) { tf = d.tf; t.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t)); $('#fast').innerHTML = '<p class="empty">Loading...</p>'; loadFast.busy = false; loadFast(); }
   else if (d.board) { boardKind = d.board; render(); }
   else if (t.id === 'more') load(true);
   else if (t.id === 'join') join();
@@ -239,4 +271,3 @@ setInterval(tick, 1000);
   const u = new URLSearchParams(location.search).get('u');
   if (u) publicProfile(u); else render();
 })();
-
