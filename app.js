@@ -130,6 +130,30 @@ async function load(append) {
   } catch { if (id === req) { grid.innerHTML = '<p class="empty">Could not load markets. Refresh to try again.</p>'; } }
 }
 
+/* cash out */
+const coinPrice = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: n < 10 ? 4 : 2 });
+const sellBtn = c => `<button class="btn ghost sell" data-sell="${c.id}" data-market="${esc(c.market_id)}" data-side="${c.side}" data-payout="${c.payout}" disabled>Cash out</button>`;
+async function quotes() {
+  const btns = [...document.querySelectorAll('.sell')]; if (!btns.length || !session || document.hidden) return;
+  try {
+    const list = await api('quote', { items: btns.map(b => ({ id: b.dataset.sell, market: b.dataset.market, side: +b.dataset.side })) });
+    btns.forEach(b => {
+      const q = list.find(x => x.id === b.dataset.sell); if (!q) return;
+      b.disabled = !q.price; b.textContent = q.price ? `Cash out ${num(Math.floor(b.dataset.payout * q.price))} PRED` : 'Cash out locked';
+    });
+  } catch {}
+}
+async function sell(t) {
+  if (!confirm(`${t.textContent}? The price may move slightly.`)) return;
+  t.disabled = true;
+  try {
+    const { value } = await api('sell', { ...session, id: t.dataset.sell });
+    await refresh(); toast(`Cashed out ${num(value)} PRED`);
+    if (page === 'mine') render(); else loadFast();
+  } catch (e) { toast(e.message); t.disabled = false; }
+}
+setInterval(quotes, 5000);
+
 /* live 5m / 15m rounds */
 let tf = '5m', fast = [];
 const fastBox = () => `<h2>⚡ Live rounds</h2>${tabs([['5m', '5 min'], ['15m', '15 min']], 'tf', tf)}<div class="grid" id="fast"><p class="empty">Loading live rounds...</p></div>`;
@@ -142,9 +166,10 @@ async function loadFast() {
       fast = list;
       list.forEach(m => markets.set(String(m.id), { id: String(m.id), question: m.question, names: m.names, prices: m.prices }));
       box.innerHTML = list.map(m => `<article class="card live" data-end="${m.end}" data-lock="${m.lock}"><div class="top"><span>${esc(m.coin)} · ${want}</span><b class="left"></b></div>
-        <h3>${esc(m.coin)} up or down?</h3><div class="two">${m.names.map((n, i) => `<button class="pick ${i ? 'n' : ''}" data-id="${esc(m.id)}" data-i="${i}">${i ? '↓' : '↑'} ${esc(n)} ${(1 / m.prices[i]).toFixed(2)}x</button>`).join('')}</div></article>`).join('')
+        <h3>${esc(m.coin)} up or down?</h3><div class="prices"><span>Price to beat<b>${m.target ? coinPrice(m.target) : '-'}</b></span>
+        <span>Live price<b class="${m.now >= m.target ? 'up' : 'down'}">${m.now ? coinPrice(m.now) : '-'}</b></span></div><div class="two">${m.names.map((n, i) => `<button class="pick ${i ? 'n' : ''}" data-id="${esc(m.id)}" data-i="${i}">${i ? '↓' : '↑'} ${esc(n)} ${(1 / m.prices[i]).toFixed(2)}x</button>`).join('')}</div>${(me?.history || []).filter(c => c.status === 'open' && c.market_id === String(m.id)).map(c => `<span class="meta">You: ${esc(c.outcome)} · ${num(c.stake)} PRED in</span>${sellBtn(c)}`).join('')}</article>`).join('')
         || '<p class="empty">No live round right now.</p>';
-      clock();
+      clock(); quotes();
     }
   } catch { if (box.isConnected) box.innerHTML = '<p class="empty">Live rounds unavailable. Retrying...</p>'; }
   loadFast.busy = false;
@@ -158,14 +183,14 @@ function clock() {
   });
 }
 setInterval(clock, 1000);
-setInterval(() => { if (!document.hidden && !sheet.open) loadFast(); }, 10000);
+setInterval(() => { if (!document.hidden && !sheet.open) loadFast(); }, 3000);
 setInterval(() => { if (!document.hidden && me?.history.some(c => c.status === 'open' && / Up or Down /i.test(c.question))) refresh(); }, 30000);
 
 /* pages */
 const tabs = (list, attr, on) => `<div class="chips">${list.map(([v, n]) => `<button data-${attr}="${v}" class="${v === on ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 const chips = () => tabs(CHIPS.map(([n, v]) => [v, n]), 'tag', tag);
 const callCard = (c, own) => `<article class="card"><span class="status ${esc(c.status)}">${esc(c.status.toUpperCase())}</span><h3>${esc(c.question)}</h3>
-  <span class="meta">${esc(c.outcome)} at ${pct(c.price)} · ${num(c.stake)} PRED in · ${num(c.payout)} if right</span>${own ? `<button class="btn ghost" data-card="${c.id}">Get card</button>` : ''}</article>`;
+  <span class="meta">${esc(c.outcome)} at ${pct(c.price)} · ${num(c.stake)} PRED in · ${num(c.payout)} ${c.status === 'sold' ? 'cashed out' : 'if right'}${c.target ? ` · beat ${coinPrice(c.target)}` : ''}</span>${own && c.status === 'open' ? sellBtn(c) : ''}${own ? `<button class="btn ghost" data-card="${c.id}">Get card</button>` : ''}</article>`;
 
 function profileHtml({ player: p, history }, own) {
   const done = p.wins + p.losses, lvl = Math.floor(p.xp / 500);
@@ -207,6 +232,7 @@ async function render() {
     view.innerHTML = '<p class="empty">Claim a username to see this.<br><br><button class="btn" id="join">Start playing</button></p>';
   } else if (page === 'mine') {
     view.innerHTML = `<h2>My predictions</h2><div class="grid">${me.history.map(c => callCard(c, true)).join('') || '<p class="empty">No calls yet. Pick a market.</p>'}</div>`;
+    quotes();
   } else view.innerHTML = profileHtml(me, true);
 }
 
@@ -246,6 +272,7 @@ document.addEventListener('click', async e => {
   const d = t.dataset;
   if (t.classList.contains('pick')) predict(d.id, +d.i);
   else if (t.classList.contains('x')) sheet.close();
+  else if (d.sell) sell(t);
   else if (d.go) { page = d.go; history.replaceState(null, '', location.pathname); render(); scrollTo(0, 0); if (page === 'mine' || page === 'profile') { await refresh(); if (page === d.go) render(); } }
   else if (t.id === 'shareProfile') { const url = `${location.origin}/?u=${d.user}`; if (navigator.share) navigator.share({ url }).catch(() => {}); else navigator.clipboard.writeText(url).then(() => toast('Profile link copied'), () => toast(url)); }
   else if (d.user) publicProfile(d.user);

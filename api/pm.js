@@ -1,3 +1,4 @@
+import { coinPrices } from './_price.js';
 // Vercel serverless proxy for Polymarket's public Gamma API (no key needed)
 const BASE = 'https://gamma-api.polymarket.com';
 
@@ -13,10 +14,10 @@ export default async function handler(req, res) {
         const { mid } = await (await fetch(`https://clob.polymarket.com/midpoint?token_id=${token}`)).json();
         const up = Number(mid);
         if (m.closed || !(up > 0 && up < 1)) return null;
-        return { id: m.id, coin: coin.toUpperCase(), question: m.question, names: JSON.parse(m.outcomes), prices: [up, 1 - up], end: (start + dur) * 1000, lock: dur === 900 ? 60 : 30 };
+        return { ...await coinPrices(coin, start), id: m.id, coin: coin.toUpperCase(), question: m.question, names: JSON.parse(m.outcomes), prices: [up, 1 - up], end: (start + dur) * 1000, lock: dur === 900 ? 60 : 30 };
       } catch { return null; }
     }));
-    res.setHeader('Cache-Control', 's-maxage=3');
+    res.setHeader('Cache-Control', 's-maxage=2');
     return res.status(200).json(list.filter(Boolean));
   }
   const off = Math.max(0, parseInt(offset, 10) || 0);

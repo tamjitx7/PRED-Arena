@@ -1,5 +1,6 @@
 // All game writes go through here. Needs env: SUPABASE_URL, SUPABASE_SERVICE_KEY
 import { createHash, randomBytes } from 'node:crypto';
+import { coinPrices } from './_price.js';
 const GAMMA = 'https://gamma-api.polymarket.com';
 const sha = s => createHash('sha256').update(s).digest('hex');
 const arr = s => { try { return JSON.parse(s); } catch { return []; } };
@@ -17,6 +18,19 @@ async function market(id) {
   const r = await fetch(`${GAMMA}/markets/${id}`);
   if (!r.ok) throw new Error('market ' + r.status);
   return r.json();
+}
+const FAST = /^(\w+)-updown-(5m|15m)-(\d+)$/;
+// Same live price for buying and selling. Returns null when trading is closed.
+async function livePrice(m, side) {
+  if (m.closed || m.active === false || m.acceptingOrders === false) return null;
+  const fast = FAST.exec(m.slug || '');
+  if (fast) {
+    const dur = fast[2] === '15m' ? 900 : 300, left = +fast[3] + dur - Date.now() / 1000;
+    if (left < (dur === 900 ? 60 : 30) || left > dur) return null;
+  }
+  const r = await fetch(`https://clob.polymarket.com/midpoint?token_id=${arr(m.clobTokenIds)[side]}`);
+  const price = Number((await r.json()).mid);
+  return price > 0 && price < 1 ? price : null;
 }
 async function settleDue() {
   const ids = await rpc('pr_due');
@@ -56,18 +70,29 @@ export default async function handler(req, res) {
       const id = String(b.market || ''), side = Number(b.side), stake = Math.floor(Number(b.stake));
       if (!/^\d+$/.test(id) || ![0, 1].includes(side) || !(stake >= 10)) return res.json({ error: 'Invalid prediction' });
       const m = await market(id); // price comes from the server, never from the player
-      let price = Number(arr(m.outcomePrices)[side]);
-      const fast = /-updown-(5m|15m)-(\d+)$/.exec(m.slug || '');
-      if (fast) { // fast markets: live price, and no calls near the end
-        const dur = fast[1] === '15m' ? 900 : 300, left = +fast[2] + dur - Date.now() / 1000;
-        if (left < (dur === 900 ? 60 : 30) || left > dur) return res.json({ error: 'This round is locked. Wait for the next one.' });
-        const { mid } = await (await fetch(`https://clob.polymarket.com/midpoint?token_id=${arr(m.clobTokenIds)[side]}`)).json();
-        price = Number(mid);
-      }
-      const name = arr(m.outcomes)[side];
-      if (m.closed || m.active === false || m.acceptingOrders === false || !name || !(price > 0.005 && price < 0.995))
-        return res.json({ error: 'This market is closed for predictions' });
+      const price = await livePrice(m, side), name = arr(m.outcomes)[side];
+      if (!name || !(price > 0.005 && price < 0.995)) return res.json({ error: 'This market is locked for predictions' });
       out = await rpc('pr_predict', { ...auth, p_market: id, p_side: side, p_q: clean(m.question), p_outcome: clean(name), p_price: price, p_stake: stake });
+      const fast = FAST.exec(m.slug || '');
+      if (out.call && fast) {
+        const { target } = await coinPrices(fast[1], +fast[3]);
+        if (target) { await rpc('pr_target', { p_id: out.call.id, p_target: target }); out.call.target = target; }
+      }
+    } else if (b.action === 'quote') { // current cash-out value, read only
+      const list = (Array.isArray(b.items) ? b.items : []).slice(0, 12);
+      out = await Promise.all(list.map(async c => {
+        try {
+          const price = /^\d+$/.test(c.market) ? await livePrice(await market(c.market), c.side === 1 ? 1 : 0) : null;
+          return { id: c.id, price };
+        } catch { return { id: c.id, price: null }; }
+      }));
+    } else if (b.action === 'sell') {
+      const id = Math.floor(Number(b.id)) || 0;
+      const call = await rpc('pr_call', { ...auth, p_id: id });
+      if (call.error) return res.json(call);
+      const price = await livePrice(await market(call.market_id), call.side);
+      if (!price) return res.json({ error: 'Cash out is locked. Wait for the result.' });
+      out = await rpc('pr_sell', { ...auth, p_id: id, p_value: Math.floor(call.payout * price) });
     } else if (b.action === 'board') {
       await settleDue();
       out = await rpc('pr_board', { p_kind: String(b.kind) });

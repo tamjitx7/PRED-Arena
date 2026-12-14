@@ -23,7 +23,7 @@ async function drawCard(call, player) {
   await Promise.all(['900 80px "Playfair Display"', '400 80px Anton', '500 30px Inter', '700 30px Inter'].map(f => document.fonts.load(f))).catch(() => {});
   const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
   const x = cv.getContext('2d');
-  const won = call.status === 'won', lost = call.status === 'lost', ink = '#111', red = '#c4161c', green = '#0b7a43';
+  const sold = call.status === 'sold', won = call.status === 'won', lost = call.status === 'lost', ink = '#111', red = '#c4161c', green = '#0b7a43';
   const serif = s => x.font = `900 ${s}px "Playfair Display", Georgia, serif`;
   const sans = (s, w = 500) => x.font = `${w} ${s}px Inter, sans-serif`;
   const rule = (y, h = 4) => { x.fillStyle = ink; x.fillRect(72, y, 936, h); };
@@ -41,7 +41,7 @@ async function drawCard(call, player) {
   rule(278);
 
   const name = (player || 'anon').toUpperCase();
-  serif(112); x.fillStyle = ink; center(name + (won ? ' CALLED IT' : lost ? ' MISSED IT' : ' SAYS'), 418);
+  serif(112); x.fillStyle = ink; center(name + (won ? ' CALLED IT' : lost ? ' MISSED IT' : sold ? ' CASHED OUT' : ' SAYS'), 418);
 
   const word = call.outcome.toUpperCase() + (lost ? '' : '!');
   let size = 270; serif(size);
@@ -55,8 +55,9 @@ async function drawCard(call, player) {
   const lh = q * 1.3, top = 855 - (lines.length - 1) * lh / 2;
   lines.forEach((l, i) => center(l, top + i * lh));
 
+  if (call.target) { sans(30, 700); x.fillStyle = red; center('PRICE TO BEAT: ' + Number(call.target).toLocaleString('en-US', { maximumFractionDigits: call.target < 10 ? 4 : 2 }), 1000); }
   rule(1025);
-  const cells = [['CROWD ODDS', Math.round(call.price * 100) + '%'], [won ? 'PRED WON' : lost ? 'PRED LOST' : 'PRED IN', num(won ? call.payout : call.stake)], ['MULTIPLIER', (1 / call.price).toFixed(2) + 'x']];
+  const cells = [['CROWD ODDS', Math.round(call.price * 100) + '%'], [won ? 'PRED WON' : lost ? 'PRED LOST' : sold ? 'PRED BACK' : 'PRED IN', num(won || sold ? call.payout : call.stake)], ['MULTIPLIER', (1 / call.price).toFixed(2) + 'x']];
   cells.forEach(([k, v], i) => {
     x.textAlign = 'center'; x.fillStyle = ink; x.font = '400 84px Anton, sans-serif'; x.fillText(v, 228 + i * 312, 1133, 290);
     sans(24); x.fillStyle = '#555'; x.fillText(k, 228 + i * 312, 1175);
